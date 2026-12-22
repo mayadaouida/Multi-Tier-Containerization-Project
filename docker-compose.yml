@@ -1,0 +1,121 @@
+﻿services:
+  db01:
+    image: mysql:8.0
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: ${MYSQL_DATABASE}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+      MYSQL_USER: ${DB_USERNAME}
+      MYSQL_PASSWORD: ${DB_PASSWORD}
+    volumes:
+      - mysql_data:/var/lib/mysql
+      - ./database/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+      - ./database/demo-user.sql:/docker-entrypoint-initdb.d/02-demo-user.sql:ro
+    networks:
+      - vprofile-net
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p\"$${MYSQL_ROOT_PASSWORD}\""]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+
+  mc01:
+    image: memcached:1.6-alpine
+    restart: unless-stopped
+    command: ["memcached", "-m", "64", "-p", "11211"]
+    networks:
+      - vprofile-net
+
+  mc02:
+    image: memcached:1.6-alpine
+    restart: unless-stopped
+    command: ["memcached", "-m", "64", "-p", "11211"]
+    networks:
+      - vprofile-net
+
+  rmq01:
+    image: rabbitmq:3.8-management
+    restart: unless-stopped
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_DEFAULT_USER}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_DEFAULT_PASS}
+    volumes:
+      - rabbitmq_data:/var/lib/rabbitmq
+    networks:
+      - vprofile-net
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+
+  es01:
+    image: docker.elastic.co/elasticsearch/elasticsearch:5.6.4
+    restart: unless-stopped
+    environment:
+      - cluster.name=vprofile
+      - node.name=vprofilenode
+      - network.host=0.0.0.0
+      - discovery.zen.minimum_master_nodes=1
+      - bootstrap.memory_lock=false
+      - ES_JAVA_OPTS=-Xms512m -Xmx512m
+      - ELASTIC_PASSWORD=${ELASTIC_PASSWORD}
+    mem_limit: 768m
+    volumes:
+      - elasticsearch_data:/usr/share/elasticsearch/data
+    networks:
+      - vprofile-net
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS -u \"elastic:$${ELASTIC_PASSWORD}\" http://localhost:9200/_cluster/health >/dev/null"]
+      interval: 15s
+      timeout: 10s
+      retries: 15
+      start_period: 60s
+
+  app01:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: vprofile-app:1.0
+    restart: unless-stopped
+    environment:
+      DB_USERNAME: ${DB_USERNAME}
+      DB_PASSWORD: ${DB_PASSWORD}
+      RABBITMQ_USERNAME: ${RABBITMQ_USERNAME}
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD}
+    depends_on:
+      db01:
+        condition: service_healthy
+      rmq01:
+        condition: service_healthy
+      es01:
+        condition: service_healthy
+      mc01:
+        condition: service_started
+      mc02:
+        condition: service_started
+    networks:
+      - vprofile-net
+
+  web01:
+    image: nginx:alpine
+    restart: unless-stopped
+    ports:
+      - "8081:80"
+    volumes:
+      - ./docker/nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
+    depends_on:
+      - app01
+    networks:
+      - vprofile-net
+
+volumes:
+  mysql_data:
+  rabbitmq_data:
+  elasticsearch_data:
+
+networks:
+  vprofile-net:
+    driver: bridge

@@ -1,0 +1,5 @@
+# Ignore everything, then allow only what the Dockerfile copies.
+# This also keeps .env out of the build context.
+*
+!pom.xml
+!src

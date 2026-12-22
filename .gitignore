@@ -1,0 +1,32 @@
+﻿# Secrets and environment variables
+.env
+.env.*
+!.env.example
+
+# Database dumps containing sample or personal data
+database/*.sql
+!database/schema.sql
+
+# Maven build output
+target/
+
+# Logs
+*.log
+logs/
+
+# IDE files
+.idea/
+.vscode/
+*.iml
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Application configuration containing credentials
+src/main/resources/application.properties
+
+# Original database dumps
+src/main/resources/db_backup.sql
+src/main/resources/accountsdb.sql
+!src/main/resources/application.properties
