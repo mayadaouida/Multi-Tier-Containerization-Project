@@ -1,4 +1,4 @@
-﻿services:
+services:
   db01:
     image: mysql:8.0
     restart: unless-stopped
@@ -12,27 +12,27 @@
       - ./database/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
       - ./database/demo-user.sql:/docker-entrypoint-initdb.d/02-demo-user.sql:ro
     networks:
-      - vprofile-net
+      - backend
     healthcheck:
       test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p\"$${MYSQL_ROOT_PASSWORD}\""]
       interval: 10s
       timeout: 5s
       retries: 12
-      start_period: 30s
+      start_period: 240s
 
   mc01:
     image: memcached:1.6-alpine
     restart: unless-stopped
     command: ["memcached", "-m", "64", "-p", "11211"]
     networks:
-      - vprofile-net
+      - backend
 
   mc02:
     image: memcached:1.6-alpine
     restart: unless-stopped
     command: ["memcached", "-m", "64", "-p", "11211"]
     networks:
-      - vprofile-net
+      - backend
 
   rmq01:
     image: rabbitmq:3.8-management
@@ -43,7 +43,7 @@
     volumes:
       - rabbitmq_data:/var/lib/rabbitmq
     networks:
-      - vprofile-net
+      - backend
     healthcheck:
       test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
       interval: 10s
@@ -66,7 +66,7 @@
     volumes:
       - elasticsearch_data:/usr/share/elasticsearch/data
     networks:
-      - vprofile-net
+      - backend
     healthcheck:
       test: ["CMD-SHELL", "curl -fsS -u \"elastic:$${ELASTIC_PASSWORD}\" http://localhost:9200/_cluster/health >/dev/null"]
       interval: 15s
@@ -97,7 +97,8 @@
       mc02:
         condition: service_started
     networks:
-      - vprofile-net
+      - frontend
+      - backend
 
   web01:
     image: nginx:alpine
@@ -109,7 +110,7 @@
     depends_on:
       - app01
     networks:
-      - vprofile-net
+      - frontend
 
 volumes:
   mysql_data:
@@ -117,5 +118,9 @@ volumes:
   elasticsearch_data:
 
 networks:
-  vprofile-net:
+  # web01 and app01 only
+  frontend:
+    driver: bridge
+  # app01 and the data services
+  backend:
     driver: bridge

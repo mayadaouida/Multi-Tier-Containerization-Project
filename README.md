@@ -6,12 +6,21 @@ A Java web application (vProfile) and the services it depends on, packaged with 
 
 ```mermaid
 flowchart LR
-    B[Browser] -->|8081| W[web01<br/>Nginx]
+    B[Browser] -->|8081| W
+    subgraph frontend
+        W[web01<br/>Nginx]
+    end
     W -->|8080| A[app01<br/>Tomcat]
-    A --> D[(db01<br/>MySQL)]
-    A --> M[mc01 / mc02<br/>Memcached]
-    A --> R[rmq01<br/>RabbitMQ]
-    A --> E[es01<br/>Elasticsearch]
+    subgraph backend
+        D[(db01<br/>MySQL)]
+        M[mc01 / mc02<br/>Memcached]
+        R[rmq01<br/>RabbitMQ]
+        E[es01<br/>Elasticsearch]
+    end
+    A --> D
+    A --> M
+    A --> R
+    A --> E
 ```
 
 | Service | Image | Role | Published port |
@@ -23,7 +32,14 @@ flowchart LR
 | `rmq01` | `rabbitmq:3.8-management` | Message broker | none |
 | `es01` | `elasticsearch:5.6.4` | Search | none |
 
-All services share the `vprofile-net` bridge network and reach each other by service name.
+Services reach each other by name over two bridge networks:
+
+| Network | Services |
+|---|---|
+| `frontend` | `web01`, `app01` |
+| `backend` | `app01`, `db01`, `mc01`, `mc02`, `rmq01`, `es01` |
+
+Only `app01` is on both, so Nginx cannot connect to the database or the other backend services.
 
 ## Project structure
 
@@ -65,7 +81,7 @@ Requires Docker with the Compose plugin.
    docker compose up -d --build
    ```
 
-   The first start can take several minutes. In the lab VM, a new database needed about 3.5 minutes to become healthy. If Compose reports that `db01` is unhealthy, wait a minute and run the command again.
+   The first start can take several minutes. In the lab VM, a new database needed about 3.5 minutes to become healthy. The `db01` health check allows for this.
 
 4. Check the containers:
 
@@ -80,6 +96,8 @@ To stop the project and keep its data, run `docker compose down`. Adding `-v` al
 ## Design decisions
 
 - **Multi-stage build.** Maven compiles the WAR in the first stage. The final image has only Tomcat, a JRE and the WAR, without Maven or the source code.
+- **Non-root application.** Tomcat runs as the `tomcat` user (UID 10001). That user can write only to the folders that Tomcat and file uploads need.
+- **Network isolation.** The `frontend` and `backend` networks limit each service to the ones it needs. If Nginx were compromised, it would have no direct path to the data services.
 - **Startup order.** `app01` waits until MySQL, RabbitMQ and Elasticsearch pass their health checks, because a started container is not always ready for connections.
 - **One entry point.** Only Nginx publishes a port. The database and the other backend services are not reachable from the host network by a published port.
 - **Persistent data.** MySQL, RabbitMQ and Elasticsearch use named volumes, so data survives when containers are recreated.
@@ -96,6 +114,8 @@ To stop the project and keep its data, run `docker compose down`. Adding `-v` al
 | Demo user is loaded | `SELECT username FROM user;` in `db01` | Passed: 1 user, `admin_vp` |
 | A new, empty database gets the demo user | Temporary copy of `db01` with its own volume | Passed: `admin_vp` loaded with the full table |
 | Application image is built | `docker images vprofile-app` | Passed: `vprofile-app:1.0`, 486 MB on disk (158 MB content size) |
+| Application does not run as root | `docker compose exec app01 id` | Passed: `uid=10001(tomcat)` |
+| Nginx cannot reach the data services | `nc -z` from `web01` to each service | Passed: only `app01` is reachable |
 | Login works | Browser and `curl`, as `admin_vp` | Passed: opens `/welcome` on port 8081 |
 
 ## Problems solved
@@ -164,3 +184,7 @@ The missing columns were added back to match the application's `User` class, and
 **Application image**
 
 ![Application image](screenshots/06-image.png)
+
+**Non-root user and network isolation**
+
+![Non-root user and network isolation](screenshots/07-security.png)
