@@ -113,7 +113,7 @@ To stop the project and keep its data, run `docker compose down`. Adding `-v` al
 | Database tables exist | `SHOW TABLES;` in `db01` | Passed: `role`, `user`, `user_role` |
 | Demo user is loaded | `SELECT username FROM user;` in `db01` | Passed: 1 user, `admin_vp` |
 | A new, empty database gets the demo user | Temporary copy of `db01` with its own volume | Passed: `admin_vp` loaded with the full table |
-| Application image is built | `docker images vprofile-app` | Passed: `vprofile-app:1.0`, 486 MB on disk (158 MB content size) |
+| Application image is built | `docker images vprofile-app` | Passed: `vprofile-app:1.0`, 489 MB on disk (158 MB content size) |
 | Application does not run as root | `docker compose exec app01 id` | Passed: `uid=10001(tomcat)` |
 | Nginx cannot reach the data services | `nc -z` from `web01` to each service | Passed: only `app01` is reachable |
 | Login works | Browser and `curl`, as `admin_vp` | Passed: opens `/welcome` on port 8081 |
