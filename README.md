@@ -35,8 +35,7 @@ All services share the `vprofile-net` bridge network and reach each other by ser
 ├── .env.example                # Template for the required variables
 ├── database/
 │   ├── schema.sql              # Tables, loaded first
-│   ├── demo-user.sql           # One demo login, loaded second
-│   └── accountsdb.sql          # Older dump with an incomplete user table, not used
+│   └── demo-user.sql           # One demo login, loaded second
 ├── docker/nginx/default.conf   # Reverse proxy configuration
 ├── screenshots/                # Test evidence used in this README
 ├── pom.xml
